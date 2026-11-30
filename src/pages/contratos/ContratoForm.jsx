@@ -3,7 +3,8 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { supabase } from '../../lib/supabaseClient.js';
 import { useStaffOptions } from '../../lib/staffOptions.js';
 import { numeroPorExtenso } from '../../lib/numeroPorExtenso.js';
-import { formatCurrency } from '../../lib/proposalCalculations.js';
+import { formatCurrency, proposalNumberLabel } from '../../lib/proposalCalculations.js';
+import { dadosContratoDaProposta, enderecoCompleto, propostaParaContrato } from '../../lib/contratoDaProposta.js';
 import { Input } from '../../design-system/components/forms/Input.jsx';
 import { Textarea } from '../../design-system/components/forms/Textarea.jsx';
 import { Select } from '../../design-system/components/forms/Select.jsx';
@@ -49,6 +50,8 @@ export default function ContratoForm() {
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState('');
   const [extensoTocado, setExtensoTocado] = React.useState(false);
+  const [propostasDoCliente, setPropostasDoCliente] = React.useState([]);
+  const [origem, setOrigem] = React.useState(null); // proposta de onde vieram os dados
 
   React.useEffect(() => {
     supabase.from('clients').select('id, nome').is('deleted_at', null).order('nome')
@@ -80,7 +83,7 @@ export default function ContratoForm() {
         ...f,
         contratante_nome: data.nome,
         contratante_cnpj: data.cpf_cnpj || data.cnpj || '',
-        contratante_endereco: data.endereco || '',
+        contratante_endereco: enderecoCompleto(data),
         contratante_sindico_nome: data.sindico_nome || '',
         contratante_sindico_cpf: data.sindico_cpf || '',
       }));
@@ -88,24 +91,63 @@ export default function ContratoForm() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [form.client_id, isEdit]);
 
-  // Pré-preenche a partir de uma proposta aprovada (só na criação).
+  // Propostas do cliente: liga o contrato à proposta certa (a aprovada mais
+  // recente, senão a em negociação) quando nenhuma veio escolhida.
   React.useEffect(() => {
-    if (isEdit || !form.proposal_id) return;
+    if (!form.client_id) { setPropostasDoCliente([]); return; }
+    supabase.from('proposals').select('id, numero, data_proposta, status, status_changed_at, created_at, deleted_at, servico_tipo')
+      .eq('client_id', form.client_id).is('deleted_at', null).order('created_at', { ascending: false })
+      .then(({ data }) => {
+        const lista = data ?? [];
+        setPropostasDoCliente(lista);
+        if (!isEdit) {
+          setForm((f) => {
+            if (f.proposal_id && lista.some((p) => p.id === f.proposal_id)) return f;
+            const sugerida = propostaParaContrato(lista);
+            return { ...f, proposal_id: sugerida?.id ?? '' };
+          });
+        }
+      });
+  }, [form.client_id, isEdit]);
+
+  // Puxa da proposta: modelo, valor, extenso, entrada, parcelas, escopo e
+  // responsável (só na criação; o que já foi digitado não é apagado).
+  React.useEffect(() => {
+    if (isEdit || !form.proposal_id) { setOrigem(null); return; }
     supabase.from('proposals').select('*').eq('id', form.proposal_id).single().then(({ data }) => {
       if (!data) return;
-      const anual = data.modelo2_valor_com_desconto_mensal ? data.modelo2_valor_com_desconto_mensal * 12 : null;
-      const valor = data.tipo_precificacao === 'modelo_fixo'
-        ? (anual ?? data.modelo1_valor_com_desconto ?? '')
-        : '';
-      setForm((f) => ({
-        ...f,
-        client_id: f.client_id || data.client_id || '',
-        modelo: anual ? 'modelo2' : 'modelo1',
-        escopo_servico: f.escopo_servico || data.escopo || data.titulo || data.servico_tipo || '',
-        valor_total: f.valor_total || valor,
-      }));
+      const dados = dadosContratoDaProposta(data, { hoje: new Date().toISOString().slice(0, 10) });
+      setOrigem(data);
+      setExtensoTocado(false);
+      setForm((f) => {
+        const novo = { ...f, client_id: f.client_id || data.client_id || '', modelo: dados.modelo };
+        Object.entries(dados).forEach(([k, v]) => {
+          if (k === 'modelo') return;
+          // valores do contrato seguem a proposta escolhida; textos digitados ficam
+          const dinheiro = ['valor_total', 'valor_total_extenso', 'parcela1_valor', 'parcela1_data', 'parcelas_mensais_quantidade', 'parcelas_mensais_inicio'].includes(k);
+          if (dinheiro || !f[k]) novo[k] = v;
+        });
+        return novo;
+      });
     });
   }, [form.proposal_id, isEdit]);
+
+  // Testemunhas: repete as do último contrato (dá para trocar).
+  React.useEffect(() => {
+    if (isEdit) return;
+    supabase.from('contracts').select('testemunha1_nome, testemunha1_cpf, testemunha2_nome, testemunha2_cpf')
+      .is('deleted_at', null).not('testemunha1_nome', 'is', null).order('created_at', { ascending: false }).limit(1).maybeSingle()
+      .then(({ data }) => {
+        if (!data) return;
+        setForm((f) => ({
+          ...f,
+          testemunha1_nome: f.testemunha1_nome || data.testemunha1_nome || '',
+          testemunha1_cpf: f.testemunha1_cpf || data.testemunha1_cpf || '',
+          testemunha2_nome: f.testemunha2_nome || data.testemunha2_nome || '',
+          testemunha2_cpf: f.testemunha2_cpf || data.testemunha2_cpf || '',
+        }));
+      });
+  }, [isEdit]);
 
   React.useEffect(() => {
     if (!isEdit) return;
@@ -186,7 +228,18 @@ export default function ContratoForm() {
       <form onSubmit={handleSubmit} className="bd-doc-editor__form">
       <div className="bd-doc-editor__form-scroll bd-u-flex-col bd-u-gap-4">
         <h3 style={{ fontFamily: 'var(--bd-font-display)', fontSize: 16 }}>Contratante — Condomínio</h3>
-        <Select label="Cliente" required value={form.client_id} onChange={set('client_id')} placeholder="Selecione..." options={clients.map((c) => ({ value: c.id, label: c.nome }))} />
+        <Select label="Cliente" required value={form.client_id} onChange={(e) => setForm((f) => ({ ...f, client_id: e.target.value, proposal_id: '' }))} placeholder="Selecione..." options={clients.map((c) => ({ value: c.id, label: c.nome }))} />
+        {form.client_id && (
+          <Select label="Proposta" value={form.proposal_id} onChange={set('proposal_id')}
+            placeholder={propostasDoCliente.length ? 'Sem proposta' : 'Este cliente não tem proposta'}
+            options={propostasDoCliente.map((p) => ({ value: p.id, label: `${proposalNumberLabel(p)} · ${p.servico_tipo ?? ''} · ${p.status.replace('_', ' ')}` }))}
+            hint="O contrato fica ligado à proposta e puxa dela modelo, valores, entrada e parcelas." />
+        )}
+        {!isEdit && origem && (
+          <Alert tone="info">
+            Dados puxados da proposta {proposalNumberLabel(origem)} ({origem.servico_tipo}) e do cadastro do cliente. Confira antes de salvar.
+          </Alert>
+        )}
         <Input label="Nome do condomínio" required value={form.contratante_nome} onChange={set('contratante_nome')} />
         <div className="bd-u-grid-2 bd-u-gap-4">
           <Input label="CNPJ" value={form.contratante_cnpj} onChange={set('contratante_cnpj')} />
