@@ -5,6 +5,7 @@ import { supabase } from '../../lib/supabaseClient.js';
 import { Button } from '../../design-system/components/buttons/Button.jsx';
 import { Badge } from '../../design-system/components/feedback/Badge.jsx';
 import { Input } from '../../design-system/components/forms/Input.jsx';
+import { buscarTarefas, contextoTarefa } from '../../lib/tarefaContexto.js';
 
 const COLUMNS = [
   { key: 'pendente', label: 'Pendente' },
@@ -22,6 +23,7 @@ function TaskCard({ task }) {
     ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)`, zIndex: isDragging ? 10 : undefined }
     : undefined;
   const atrasada = task.prazo && new Date(task.prazo) < new Date() && !['concluida', 'cancelada'].includes(task.status);
+  const { nomeCliente } = contextoTarefa(task);
 
   return (
     <div
@@ -36,7 +38,8 @@ function TaskCard({ task }) {
       {...listeners}
       {...attributes}
     >
-      <div style={{ fontWeight: 600, fontSize: 13, color: 'var(--bd-text-strong)' }}>{task.titulo}</div>
+      <div style={{ fontWeight: 600, fontSize: 14, color: 'var(--bd-text-strong)' }}>{task.titulo}</div>
+      {nomeCliente && <div style={{ fontSize: 13, color: 'var(--bd-text-body)', marginTop: 2 }}>{nomeCliente}</div>}
       <div className="bd-u-flex bd-u-items-center bd-u-justify-between" style={{ marginTop: 8 }}>
         <Badge tone={PRIORIDADE_TONE[task.prioridade]}>{task.prioridade}</Badge>
         {task.prazo && (
@@ -91,7 +94,7 @@ export default function TarefasKanban() {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
 
   const load = React.useCallback(() => {
-    supabase.from('tasks').select('*').is('deleted_at', null).order('created_at', { ascending: false })
+    buscarTarefas((sel) => supabase.from('tasks').select(sel).is('deleted_at', null).order('created_at', { ascending: false }))
       .then(({ data }) => setTasks(data ?? []));
   }, []);
 

@@ -3,6 +3,8 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { supabase } from '../../lib/supabaseClient.js';
 import { CONTRACT_STATUS_LABEL, CONTRACT_STATUS_TONE } from '../../lib/statusLabels.js';
 import { formatCurrency } from '../../lib/proposalCalculations.js';
+import { contratoNumeroLabel } from '../../lib/recebimentos.js';
+import { dataCurta } from '../../lib/dateUtils.js';
 import { mesLabel, noMes, vigenteNoMes } from '../../lib/meses.js';
 import { SeletorMes, useMesNaUrl } from '../../components/SeletorMes.jsx';
 import { EmptyState } from '../../components/EmptyState.jsx';
@@ -38,7 +40,7 @@ export default function ContratosList() {
   async function handleDelete(e, c) {
     e.preventDefault();
     e.stopPropagation();
-    const label = `CONT-${new Date(c.data_inicio).getFullYear()}-${String(c.numero).padStart(4, '0')}`;
+    const label = contratoNumeroLabel(c);
     if (!window.confirm(`Excluir o contrato ${label}? Ele deixa de aparecer nas listas.`)) return;
     const { error } = await supabase.from('contracts').update({ deleted_at: new Date().toISOString() }).eq('id', c.id);
     if (error) { alert(error.message); return; }
@@ -95,10 +97,10 @@ export default function ContratosList() {
                 <div className="bd-u-flex bd-u-items-center bd-u-justify-between" style={{ padding: 'var(--bd-space-5) var(--bd-space-6)' }}>
                   <div>
                     <div style={{ fontWeight: 600, color: 'var(--bd-text-strong)', fontFamily: 'var(--bd-font-display)' }}>
-                      CONT-{new Date(c.data_inicio).getFullYear()}-{String(c.numero).padStart(4, '0')} · {c.clients?.nome ?? c.contratante_nome}
+                      {contratoNumeroLabel(c)} · {c.clients?.nome ?? c.contratante_nome}
                     </div>
-                    <div style={{ fontSize: 13, color: 'var(--bd-text-muted)', marginTop: 2 }}>
-                      {c.data_inicio} a {c.data_termino} · {formatCurrency(c.valor_total)}
+                    <div style={{ fontSize: 14, color: 'var(--bd-text-muted)', marginTop: 2 }}>
+                      {dataCurta(c.data_inicio)} a {dataCurta(c.data_termino)} · {formatCurrency(c.valor_total)}
                     </div>
                   </div>
                   <div className="bd-u-flex bd-u-items-center bd-u-gap-3">

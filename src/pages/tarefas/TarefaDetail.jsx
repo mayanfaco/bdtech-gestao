@@ -7,6 +7,9 @@ import { Badge } from '../../design-system/components/feedback/Badge.jsx';
 import { Checkbox } from '../../design-system/components/forms/Checkbox.jsx';
 import { Input } from '../../design-system/components/forms/Input.jsx';
 import { BackButton } from '../../components/BackButton.jsx';
+import { Alert } from '../../design-system/components/feedback/Alert.jsx';
+import { buscarTarefas, contextoTarefa, resumoDocumento, resumoContato } from '../../lib/tarefaContexto.js';
+import { linkWhatsapp } from '../../lib/recebimentos.js';
 
 const STATUS_LABEL = { pendente: 'Pendente', em_andamento: 'Em andamento', aguardando_terceiros: 'Aguardando terceiros', concluida: 'Concluída', cancelada: 'Cancelada' };
 
@@ -19,7 +22,7 @@ export default function TarefaDetail() {
   const [newComment, setNewComment] = React.useState('');
 
   const load = React.useCallback(() => {
-    supabase.from('tasks').select('*').eq('id', id).single().then(({ data }) => setTask(data));
+    buscarTarefas((sel) => supabase.from('tasks').select(sel).eq('id', id).single()).then(({ data }) => setTask(data));
     supabase.from('task_checklist_items').select('*').eq('task_id', id).order('ordem').then(({ data }) => setChecklist(data ?? []));
     supabase.from('task_comments').select('*').eq('task_id', id).order('created_at').then(({ data }) => setComments(data ?? []));
   }, [id]);
@@ -74,7 +77,41 @@ export default function TarefaDetail() {
         </div>
       </div>
 
-      {task.descricao && <Card padding="lg"><p style={{ margin: 0 }}>{task.descricao}</p></Card>}
+      {(() => {
+        const ctx = contextoTarefa(task);
+        const contato = resumoContato(ctx);
+        if (!ctx.nomeCliente && !ctx.documento && !ctx.orientacao) return null;
+        const clienteId = ctx.cliente?.id;
+        return (
+          <Card padding="lg">
+            <div className="bd-u-flex-col bd-u-gap-2">
+              {ctx.nomeCliente && (
+                <div style={{ fontSize: 16 }}>
+                  <strong>Cliente: </strong>
+                  {clienteId ? <Link to={`/clientes/${clienteId}`}>{ctx.nomeCliente}</Link> : ctx.nomeCliente}
+                </div>
+              )}
+              {ctx.documento && (
+                <div style={{ fontSize: 16 }}>
+                  <strong>{ctx.documento.tipo === 'proposta' ? 'Proposta: ' : 'Contrato: '}</strong>
+                  <Link to={ctx.documento.link}>{resumoDocumento(ctx.documento)}</Link>
+                  {' '}<Badge tone="neutral">{ctx.documento.statusLabel}</Badge>
+                </div>
+              )}
+              <div style={{ fontSize: 16 }}><strong>Falar com: </strong>{contato || 'sem contato no cadastro do cliente'}</div>
+              {ctx.orientacao && <p style={{ margin: 0, color: 'var(--bd-text-body)' }}>{ctx.orientacao}</p>}
+              {ctx.jaResolvida && <Alert tone="info">{ctx.jaResolvida}</Alert>}
+              {!ctx.jaResolvida && task.status !== 'concluida' && (ctx.telefone || task.origem_automacao) && (
+                <div>
+                  <Button variant="outline" as="a" href={linkWhatsapp(ctx.telefone, ctx.mensagemWhatsapp)} target="_blank" rel="noreferrer">
+                    Chamar no WhatsApp
+                  </Button>
+                </div>
+              )}
+            </div>
+          </Card>
+        );
+      })()}
 
       <div>
         <h2 style={{ fontSize: 18, marginBottom: 'var(--bd-space-3)' }}>Checklist</h2>
