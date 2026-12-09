@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tarefas da Casa</title>
+<meta name="claude:search" content="Quadro de divisão de tarefas domésticas para uma família de quatro pessoas, no estilo de um quadro de ímãs de geladeira. Cada pessoa tem sua coluna com as tarefas do dia para marcar como feitas, um rodízio automático equilibra os pontos de esforço da semana, e uma aba permite editar a lista de tarefas. Também chamado de escala de faxina, chore chart ou rodízio da casa.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, warm, family
+   IDEA the magnetic chore board on the fridge: one coloured magnet strip per person
+   PICTURE the board itself: four coloured columns of today's tasks, with a balance bar per person
+   COLOUR white ground, deep ink, one colour per person (orange, blue, magenta, green)
+   TYPE Fredoka (rounded, magnet lettering) + Nunito Sans
+   LAYOUT title + week balance on top, board of 4 columns; 2x2 at 720px; stacked on phone, "you" first */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#14131c);--ink:light-dark(#1b1a29,#f2f1f7);--soft:light-dark(#f3f2f7,#201f2b);--line:light-dark(#e2e0ea,#33313f);--mute:light-dark(#5d5b6e,#aeacbd);--card:light-dark(#ffffff,#1b1a25)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Nunito Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font:700 clamp(32px,5vw,48px)/1.05 Fredoka,system-ui,sans-serif;letter-spacing:-.02em;margin:0}
+h2{font:600 22px/1.2 Fredoka,system-ui,sans-serif;margin:0 0 12px}
+.top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:24px 40px;align-items:end}
+.sub{color:var(--mute);margin:6px 0 14px}
+.who{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.who span{color:var(--mute);font-size:14px;margin-right:4px}
+.pill{border:2px solid var(--pc);background:transparent;color:var(--ink);border-radius:99px;padding:8px 14px;font:600 15px Fredoka,sans-serif;cursor:pointer;min-height:44px}
+.pill[aria-pressed=true]{background:var(--pc);color:#fff}
+.bal{display:grid;gap:8px}
+.br{display:grid;grid-template-columns:7.5em minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:15px}
+.br b{font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bt{height:22px;background:var(--soft);border-radius:6px;position:relative;overflow:hidden}
+.bt i{position:absolute;inset:0 auto 0 0;background:color-mix(in srgb,var(--pc) 32%,transparent);border-radius:6px}
+.bt u{position:absolute;inset:0 auto 0 0;background:var(--pc);border-radius:6px;transition:width .4s}
+.br em{font-style:normal;text-align:right;white-space:nowrap;color:var(--mute);font-variant-numeric:tabular-nums}
+.baln{font-size:13px;color:var(--mute);margin:2px 0 0}
+nav.tabs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;border-bottom:1px solid var(--line);padding:0 max(4vw,16px)}
+nav.tabs a{padding:12px 16px;text-decoration:none;color:var(--mute);font:600 17px Fredoka,sans-serif;border-bottom:3px solid transparent;margin-bottom:-1px}
+nav.tabs a[aria-current=page]{color:var(--ink);border-color:var(--ink)}
+.daynav{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
+.daynav strong{font:600 20px Fredoka,sans-serif;min-width:11em}
+.btn{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:8px 14px;font:600 15px "Nunito Sans",sans-serif;cursor:pointer;min-height:44px}
+.btn:hover{background:var(--soft)}
+.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #2f6df6;outline-offset:2px}
+.board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;align-items:start}
+.col{border-radius:16px;background:var(--card);border:1px solid var(--line);overflow:hidden}
+.col.me{box-shadow:0 0 0 3px var(--pc)}
+.ch{background:var(--pc);color:#fff;padding:14px 16px;display:flex;gap:12px;align-items:center}
+.mag{width:44px;height:44px;border-radius:50%;background:#fff;color:var(--pc);display:grid;place-items:center;font:700 22px Fredoka,sans-serif;flex:none;box-shadow:inset 0 -4px 0 rgba(0,0,0,.12)}
+.ch h3{margin:0;font:600 21px/1.1 Fredoka,sans-serif}
+.ch small{display:block;font-size:14px;opacity:.95}
+.list{list-style:none;margin:0;padding:6px 8px 10px}
+.list li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;align-items:center;padding:4px 2px;border-bottom:1px dashed var(--line)}
+.list li:last-child{border:0}
+.sep{display:block!important;font-size:13px;color:var(--mute);font-weight:800;padding:10px 4px 2px!important;border:0!important}
+.ck{width:40px;height:40px;border-radius:12px;border:2px solid var(--pc);background:transparent;cursor:pointer;display:grid;place-items:center;color:#fff;font-size:20px;font-weight:800}
+.ck[aria-pressed=true]{background:var(--pc)}
+.tn{font-weight:600;line-height:1.25}
+li.ok .tn{text-decoration:line-through;color:var(--mute)}
+.meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;color:var(--mute);margin-top:2px}
+.dots{letter-spacing:1px;color:var(--pc)}
+.tr{font:13px "Nunito Sans",sans-serif;color:var(--mute);background:transparent;border:1px solid var(--line);border-radius:8px;padding:2px 4px;max-width:9.5em}
+.sw{font-size:12px;font-weight:800;color:var(--pc)}
+.empty{color:var(--mute);padding:14px 8px;font-size:15px}
+.note{background:var(--soft);border-radius:12px;padding:12px 16px;margin-bottom:16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:top}
+th{font:600 15px Fredoka,sans-serif}
+.wk td:first-child{white-space:nowrap;font-weight:800}
+.wk tr.today td{background:var(--soft)}
+.chip{display:block;padding:3px 8px;margin:2px 0;border-radius:7px;background:color-mix(in srgb,var(--pc) 14%,transparent);border-left:4px solid var(--pc)}
+.chip.ok{text-decoration:line-through;opacity:.6}
+.ed{display:grid;gap:10px}
+.row{display:grid;grid-template-columns:minmax(0,2fr) 8.5em minmax(0,1.6fr) 5.5em 9.5em 44px;gap:8px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.row input[type=text],.row select,.rit select{font:16px "Nunito Sans",sans-serif;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%;min-height:44px}
+.dd{display:flex;gap:3px;flex-wrap:wrap}
+.dd button{width:34px;height:36px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);font:700 13px "Nunito Sans",sans-serif;cursor:pointer;padding:0}
+.dd button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.del{border:0;background:transparent;color:var(--mute);font-size:22px;cursor:pointer;width:44px;height:44px;border-radius:10px}
+.del:hover{background:var(--soft)}
+.grp{font:600 18px Fredoka,sans-serif;margin:14px 0 0}
+.rit{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:18px}
+.rit label{display:grid;gap:4px;font-weight:800;border-left:5px solid var(--pc);padding-left:10px}
+.hint{color:var(--mute);font-size:14px;max-width:70ch}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+#toast.on{opacity:1}
+[hidden]{display:none!important}
+@media(max-width:1000px){.board{grid-template-columns:repeat(2,minmax(0,1fr))}.row{grid-template-columns:minmax(0,1fr) 8.5em 5.5em 44px}.row .dd{grid-column:1/-1;order:5}.row .md{grid-column:1/-1;order:6}}
+@media(max-width:760px){.top{grid-template-columns:minmax(0,1fr)}.rit{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.board{grid-template-columns:minmax(0,1fr)}.br{grid-template-columns:6.5em minmax(0,1fr) 5em}.row{grid-template-columns:minmax(0,1fr) 44px}.row select{grid-column:1/-1}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{border:0;padding:3px 0}.stack td::before{content:attr(data-l);display:block;font-size:12px;color:var(--mute);font-weight:800}nav.tabs a{padding:12px 10px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap top">
+  <div>
+    <h1>Tarefas da casa</h1>
+    <p class="sub" id="sub">Rodízio automático: ninguém fica sobrecarregado.</p>
+    <div class="who" id="who"><span>Quem está usando?</span></div>
+  </div>
+  <div>
+    <div class="bal" id="bal"></div>
+    <p class="baln" id="baln">Pontos de esforço da semana: barra clara = o que cabe a cada um, barra cheia = o que já foi feito.</p>
+  </div>
+</div></header>
+<nav class="tabs" aria-label="Seções"><a href="#hoje">Hoje</a><a href="#semana">Semana</a><a href="#tarefas">Editar tarefas</a></nav>
+<main class="band"><div class="wrap">
+  <div class="note" id="status" hidden></div>
+  <section id="v-hoje">
+    <div class="daynav"><button class="btn" id="dprev" aria-label="Dia anterior">‹</button><strong id="dlabel"></strong><button class="btn" id="dnext" aria-label="Próximo dia">›</button><button class="btn" id="dtoday">Hoje</button></div>
+    <div class="board" id="board"></div>
+  </section>
+  <section id="v-semana" hidden>
+    <div class="daynav"><button class="btn" id="wprev" aria-label="Semana anterior">‹</button><strong id="wlabel"></strong><button class="btn" id="wnext" aria-label="Próxima semana">›</button></div>
+    <div class="scroll"><table class="wk stack" id="wk"></table></div>
+    <p class="hint">As tarefas giram entre as pessoas toda semana, equilibrando os pontos de esforço. Na aba Hoje dá para trocar uma tarefa com alguém.</p>
+  </section>
+  <section id="v-tarefas" hidden>
+    <h2>Ritmo de cada um</h2>
+    <p class="hint">Se alguém tem menos tempo (trabalho, estudo, provas), diminua o ritmo dessa pessoa e o rodízio passa menos pontos para ela.</p>
+    <div class="rit" id="rit"></div>
+    <h2>Lista de tarefas</h2>
+    <p class="hint">Dias: em quais dias a tarefa acontece. Pontos: esforço (1 leve, 2 médio, 3 pesado). Quem faz: rodízio entre todos, uma pessoa fixa, ou cada um faz a sua (tarefas individuais).</p>
+    <div class="ed" id="ed"></div>
+    <p><button class="btn pri" id="add">+ Nova tarefa</button></p>
+  </section>
+</div></main>
+<div id="toast" role="status"></div>
+<script>
+{
+const P=[{n:'Mayan',c:'#f05a28'},{n:'Kalil',c:'#2f6df6'},{n:'Olivana',c:'#d12f7c'},{n:'Cristóbulo',c:'#0e9670'}];
+const AREAS={cozinha:'Cozinha',gatos:'Gatos',banheiro:'Banheiro',roupa:'Roupa',casa:'Casa',pessoal:'Pessoal'};
+const DN=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+const DFULL=['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
+const ALL=[0,1,2,3,4,5,6];
+const T=(id,nome,area,dias,pts,modo,dono)=>({id,nome,area,dias,pts,modo,dono:dono||'',ord:0});
+const DEF=[
+T('l1','Lavar a louça do almoço','cozinha',ALL,2,'rod'),
+T('l2','Lavar a louça do jantar','cozinha',ALL,2,'rod'),
+T('l3','Passar pano no fogão e na bancada','cozinha',ALL,1,'rod'),
+T('l4','Tirar o lixo da cozinha','cozinha',[1,3,5],1,'rod'),
+T('l5','Lavar o fogão por completo','cozinha',[5],3,'rod'),
+T('l6','Limpar a geladeira','cozinha',[0],2,'rod'),
+T('l7','Varrer e passar pano na cozinha','cozinha',[2,6],2,'rod'),
+T('g1','Limpar a caixa de areia dos gatos','gatos',ALL,1,'rod'),
+T('g2','Ração e água fresca dos gatos','gatos',ALL,1,'rod'),
+T('g3','Trocar toda a areia e lavar a caixa','gatos',[0],3,'rod'),
+T('g4','Tirar pelos de gato do sofá e tapetes','gatos',[3],1,'rod'),
+T('b1','Faxina completa do banheiro','banheiro',[6],3,'rod'),
+T('b2','Pia, vaso e espelho do banheiro','banheiro',[3],1,'rod'),
+T('b3','Trocar as toalhas','banheiro',[0],1,'rod'),
+T('r1','Lavar roupa (colocar na máquina)','roupa',[1,4],1,'rod'),
+T('r2','Estender a roupa','roupa',[1,4],2,'rod'),
+T('r3','Recolher e dobrar a roupa','roupa',[2,5],2,'rod'),
+T('r4','Lavar roupa de cama e toalhas','roupa',[0],2,'rod'),
+T('c1','Varrer e passar pano na sala e corredor','casa',[3,6],2,'rod'),
+T('c2','Tirar o pó dos móveis','casa',[4],2,'rod'),
+T('c3','Lixo reciclável e lixo do banheiro','casa',[2],1,'rod'),
+T('c4','Compras do mercado','casa',[6],3,'rod'),
+T('c5','Organizar a sala (mesa, sofá, controles)','casa',ALL,1,'rod'),
+T('i1','Arrumar a própria cama','pessoal',ALL,1,'ind'),
+T('i2','Lavar o próprio copo e prato depois de lanchar','pessoal',ALL,1,'ind'),
+T('i3','Arrumar o próprio quarto','pessoal',[6],2,'ind'),
+T('i4','Guardar as próprias roupas dobradas','pessoal',[2,5],1,'ind')];
+DEF.forEach((t,i)=>t.ord=i);
+
+const S={tasks:{},done:{},swaps:{},rit:{},mode:'wait',empty:false};
+let db=null,eu=null,view='hoje',day,wk;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const now=new Date();
+const today=Math.floor(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/864e5);
+day=today;
+const wd=d=>(d+4)%7;
+const wstart=d=>d-((wd(d)+6)%7);
+wk=wstart(today);
+const key=d=>new Date(d*864e5).toISOString().slice(0,10);
+const dd=d=>new Date(d*864e5);
+const fmt=d=>{const x=dd(d);return DFULL[wd(d)]+', '+x.getUTCDate()+'/'+String(x.getUTCMonth()+1).padStart(2,'0')};
+const pc=n=>(P.find(p=>p.n===n)||{c:'#888'}).c;
+const toast=m=>{const t=document.getElementById('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),2200)};
+try{eu=localStorage.getItem('casa-eu')}catch(e){}
+
+const taskList=()=>{const v=Object.values(S.tasks);return (v.length?v:DEF).slice().sort((a,b)=>(a.ord??0)-(b.ord??0))};
+const ritmo=n=>Number(S.rit[n])||1;
+
+/* --- rodízio: equilibra pontos da semana, girando o desempate a cada semana --- */
+const cache={};
+function assign(ws){
+  const tl=taskList(),sig=ws+JSON.stringify(tl)+JSON.stringify(S.rit);
+  if(cache.sig===sig)return cache.map;
+  const map={},load={},cnt={},last={};
+  P.forEach(p=>{load[p.n]=0;cnt[p.n]={};last[p.n]={}});
+  const occ=[];
+  for(let i=0;i<7;i++){const d=ws+i;tl.forEach((t,ti)=>{if((t.dias||[]).includes(wd(d)))occ.push({t,ti,d,i})})}
+  occ.filter(o=>o.t.modo==='fixo'&&load[o.t.dono]!=null).forEach(o=>{map[key(o.d)+'__'+o.t.id]=o.t.dono;load[o.t.dono]+=+o.t.pts||1});
+  const wn=Math.floor((ws-4)/7);
+  occ.filter(o=>o.t.modo==='rod'||(o.t.modo==='fixo'&&load[o.t.dono]==null)).sort((a,b)=>(b.t.pts-a.t.pts)||(a.i-b.i)||(a.ti-b.ti)).forEach(o=>{
+    let best=null,bs=1e9;
+    P.forEach((p,pi)=>{
+      const n=p.n,c=cnt[n][o.t.id]||0;
+      const sc=(load[n]+(+o.t.pts||1))/ritmo(n)+0.9*c+(last[n][o.t.id]===o.i-1?0.6:0)+(((pi-wn-o.ti)%4+4)%4)*0.01;
+      if(sc<bs){bs=sc;best=n}
+    });
+    map[key(o.d)+'__'+o.t.id]=best;load[best]+=+o.t.pts||1;cnt[best][o.t.id]=(cnt[best][o.t.id]||0)+1;last[best][o.t.id]=o.i;
+  });
+  cache.sig=sig;cache.map=map;return map;
+}
+function who(d,t){const k=key(d)+'__'+t.id;const sw=S.swaps[k];if(sw&&sw.para&&P.some(p=>p.n===sw.para))return {n:sw.para,sw:true};return {n:assign(wstart(d))[k],sw:false}}
+const isDone=(d,t,n)=>!!S.done[key(d)+'__'+t.id+'__'+n];
+function dayTasks(d,n){
+  const out=[],mine=[];
+  taskList().forEach(t=>{if(!(t.dias||[]).includes(wd(d)))return;
+    if(t.modo==='ind')mine.push({t,sw:false});else{const w=who(d,t);if(w.n===n)out.push({t,sw:w.sw})}});
+  return {out,mine};
+}
+function weekPts(ws){
+  const r={};P.forEach(p=>r[p.n]={a:0,f:0});
+  for(let i=0;i<7;i++){const d=ws+i;P.forEach(p=>{dayTasks(d,p.n).out.forEach(({t})=>{const v=+t.pts||1;r[p.n].a+=v;if(isDone(d,t,p.n))r[p.n].f+=v})})}
+  return r;
+}
+
+/* --- armazenamento: banco compartilhado, ou só este aparelho --- */
+function saveLocal(){try{localStorage.setItem('casa-v1',JSON.stringify({tasks:S.tasks,done:S.done,swaps:S.swaps,rit:S.rit}))}catch(e){}}
+async function put(col,id,obj){
+  if(S.mode==='wait'){toast('Conectando… tente de novo em instantes');return false}
+  const m={tarefas:'tasks',feito:'done',trocas:'swaps'}[col];
+  if(S.mode==='local'){if(col==='config')S.rit=obj||{};else if(obj)S[m][id]=obj;else delete S[m][id];saveLocal();render();return true}
+  try{const ref=db.doc(col+'/'+id);if(obj)await ref.set(obj);else await ref.delete();return true}
+  catch(e){toast('Não deu para salvar. Sem permissão para editar?');return false}
+}
+function startLocal(why){
+  if(S.mode!=='wait')return;S.mode='local';
+  try{const v=JSON.parse(localStorage.getItem('casa-v1')||'null');if(v){S.tasks=v.tasks||{};S.done=v.done||{};S.swaps=v.swaps||{};S.rit=v.rit||{}}}catch(e){}
+  if(!Object.keys(S.tasks).length){DEF.forEach(t=>S.tasks[t.id]=t);saveLocal()}
+  showStatus('Salvando só neste aparelho'+(why?' ('+why+')':'')+'. Para a família toda ver as mesmas marcações, abram a página pelo link do Claude, com login.',false);
+  render();
+}
+function showStatus(msg,seed){
+  const el=document.getElementById('status');el.hidden=!msg;el.innerHTML='';if(!msg)return;
+  const s=document.createElement('span');s.textContent=msg;el.append(s);
+  if(seed){const b=document.createElement('button');b.className='btn pri';b.textContent='Começar com esta lista';b.onclick=seedDB;el.append(b)}
+}
+async function seedDB(){for(const t of DEF){await put('tarefas',t.id,t)}toast('Lista salva para todos')}
+async function startDB(){
+  const timer=setTimeout(()=>startLocal('sem conexão'),10000);
+  let got=0;
+  const done=()=>{if(++got>=1){clearTimeout(timer);if(S.mode==='wait'){S.mode='db';showStatus('',false)}}};
+  const toMap=snap=>{const o={};snap.docs.forEach(d=>{o[d.id]=d.data()});return o};
+  const err=()=>{clearTimeout(timer);startLocal('sem acesso ao banco')};
+  db.collection('tarefas').onSnapshot(snap=>{S.tasks=toMap(snap);
+    S.empty=!snap.docs.length&&!(snap.metadata&&snap.metadata.fromCache);
+    done();showStatus(S.empty&&S.mode==='db'?'Esta é a lista sugerida de tarefas. Salve para começar (dá para editar depois).':'',S.empty);render()},err);
+  const cut=key(today-70);
+  db.collection('feito').where('data','>=',cut).onSnapshot(snap=>{S.done=toMap(snap);render()},()=>{});
+  db.collection('trocas').where('data','>=',cut).onSnapshot(snap=>{S.swaps=toMap(snap);render()},()=>{});
+  db.collection('config').onSnapshot(snap=>{const r=snap.docs.find(d=>d.id==='ritmo');S.rit=r?{...r.data()}:{};render()},()=>{});
+}
+
+/* --- desenho --- */
+function renderWho(){
+  const el=document.getElementById('who');
+  el.innerHTML='<span>Quem está usando?</span>'+P.map(p=>`<button class="pill" style="--pc:${p.c}" data-eu="${esc(p.n)}" aria-pressed="${eu===p.n}">${esc(p.n)}</button>`).join('');
+}
+function renderBal(){
+  const r=weekPts(view==='semana'?wk:wstart(day)),mx=Math.max(1,...P.map(p=>r[p.n].a));
+  document.getElementById('bal').innerHTML=P.map(p=>{const v=r[p.n];return `<div class="br" style="--pc:${p.c}"><b>${esc(p.n)}</b><div class="bt"><i style="width:${v.a/mx*100}%"></i><u style="width:${v.f/mx*100}%"></u></div><em>${v.f} de ${v.a} pts</em></div>`}).join('');
+}
+function item(d,t,n,sw){
+  const ok=isDone(d,t,n),others=P.filter(p=>p.n!==n);
+  const trade=t.modo==='ind'?'':`<select class="tr" data-swap="${esc(t.id)}" aria-label="Passar esta tarefa para outra pessoa"><option value="">Trocar com…</option>${others.map(p=>`<option>${esc(p.n)}</option>`).join('')}${sw?'<option value="-">Desfazer troca</option>':''}</select>`;
+  return `<li class="${ok?'ok':''}"><button class="ck" aria-pressed="${ok}" data-ck="${esc(t.id)}" data-p="${esc(n)}" aria-label="Marcar ${esc(t.nome)} como feita">${ok?'✓':''}</button><div><div class="tn">${esc(t.nome)}</div><div class="meta"><span>${esc(AREAS[t.area]||t.area)}</span><span class="dots" title="${+t.pts||1} pontos">${'●'.repeat(+t.pts||1)}</span>${sw?'<span class="sw">troca</span>':''}${trade}</div></div></li>`;
+}
+function renderHoje(){
+  document.getElementById('dlabel').textContent=(day===today?'Hoje, ':'')+fmt(day);
+  const order=eu?[...P.filter(p=>p.n===eu),...P.filter(p=>p.n!==eu)]:P;
+  document.getElementById('board').innerHTML=order.map(p=>{
+    const {out,mine}=dayTasks(day,p.n),all=[...out,...mine];
+    const fd=all.filter(x=>isDone(day,x.t,p.n)).length;
+    return `<article class="col ${eu===p.n?'me':''}" style="--pc:${p.c}" data-d="${day}"><div class="ch"><div class="mag">${esc(p.n[0])}</div><div><h3>${esc(p.n)}</h3><small>${fd} de ${all.length} feitas</small></div></div><ul class="list">${out.length?out.map(x=>item(day,x.t,p.n,x.sw)).join(''):'<li class="empty" style="display:block">Nenhuma tarefa da casa hoje.</li>'}${mine.length?'<li class="sep">Individuais</li>'+mine.map(x=>item(day,x.t,p.n,false)).join(''):''}</ul></article>`;
+  }).join('');
+}
+function renderSemana(){
+  const e=dd(wk+6);document.getElementById('wlabel').textContent='Semana de '+fmt(wk).split(', ')[1]+' a '+e.getUTCDate()+'/'+String(e.getUTCMonth()+1).padStart(2,'0');
+  let h='<thead><tr><th>Dia</th>'+P.map(p=>`<th style="color:${p.c}">${esc(p.n)}</th>`).join('')+'</tr></thead><tbody>';
+  for(let i=0;i<7;i++){const d=wk+i;
+    h+=`<tr class="${d===today?'today':''}"><td data-l="Dia">${DN[wd(d)]} ${dd(d).getUTCDate()}</td>`+P.map(p=>`<td data-l="${esc(p.n)}" style="--pc:${p.c}">${dayTasks(d,p.n).out.map(({t})=>`<span class="chip ${isDone(d,t,p.n)?'ok':''}">${esc(t.nome)}</span>`).join('')||'<span class="hint">livre</span>'}</td>`).join('')+'</tr>'}
+  document.getElementById('wk').innerHTML=h+'</tbody>';
+}
+function renderEd(){
+  document.getElementById('rit').innerHTML=P.map(p=>`<label style="--pc:${p.c}">${esc(p.n)}<select id="rit-${p.n}" data-rit="${esc(p.n)}">${[[0.5,'Pouco tempo (50%)'],[0.75,'Menos (75%)'],[1,'Normal (100%)'],[1.25,'Mais (125%)']].map(([v,l])=>`<option value="${v}" ${ritmo(p.n)===v?'selected':''}>${l}</option>`).join('')}</select></label>`).join('');
+  const tl=taskList();let h='',g='';
+  tl.forEach(t=>{if(t.area!==g){g=t.area;h+=`<p class="grp">${esc(AREAS[g]||g)}</p>`}
+    const mv=t.modo==='fixo'?'fixo:'+t.dono:t.modo;
+    h+=`<div class="row" data-id="${esc(t.id)}"><input type="text" id="n-${esc(t.id)}" value="${esc(t.nome)}" aria-label="Nome da tarefa" data-f="nome"><select data-f="area" aria-label="Área">${Object.entries(AREAS).map(([k,v])=>`<option value="${k}" ${t.area===k?'selected':''}>${v}</option>`).join('')}</select><div class="dd" role="group" aria-label="Dias">${[1,2,3,4,5,6,0].map(i=>`<button data-dia="${i}" aria-pressed="${(t.dias||[]).includes(i)}" title="${DFULL[i]}">${DN[i][0]}${i===6||i===0?DN[i][1]:''}</button>`).join('')}</div><select data-f="pts" aria-label="Pontos">${[1,2,3].map(v=>`<option value="${v}" ${+t.pts===v?'selected':''}>${v} pt${v>1?'s':''}</option>`).join('')}</select><select class="md" data-f="modo" aria-label="Quem faz"><option value="rod" ${mv==='rod'?'selected':''}>Rodízio</option><option value="ind" ${mv==='ind'?'selected':''}>Cada um a sua</option>${P.map(p=>`<option value="fixo:${esc(p.n)}" ${mv==='fixo:'+p.n?'selected':''}>Sempre ${esc(p.n)}</option>`).join('')}</select><button class="del" data-del aria-label="Apagar tarefa">×</button></div>`});
+  document.getElementById('ed').innerHTML=h||'<p class="empty">Nenhuma tarefa. Adicione a primeira.</p>';
+}
+function render(){
+  renderWho();renderBal();
+  ['hoje','semana','tarefas'].forEach(v=>document.getElementById('v-'+v).hidden=v!==view);
+  document.querySelectorAll('nav.tabs a').forEach(a=>a.setAttribute('aria-current',a.getAttribute('href')==='#'+view?'page':'false'));
+  if(view==='hoje')renderHoje();else if(view==='semana')renderSemana();
+  else if(!document.getElementById('ed').contains(document.activeElement))renderEd();
+}
+
+/* --- ações --- */
+const upd=(t,ch)=>put('tarefas',t.id,{...t,...ch});
+const byId=id=>taskList().find(t=>t.id===id);
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.eu){eu=b.dataset.eu;try{localStorage.setItem('casa-eu',eu)}catch(x){}render();return}
+  if(b.dataset.ck){const t=byId(b.dataset.ck),n=b.dataset.p,k=key(day)+'__'+t.id+'__'+n;
+    put('feito',k,S.done[k]?null:{data:key(day),tid:t.id,pessoa:n,por:eu||n,em:Date.now()});return}
+  if(b.dataset.dia!=null){const t=byId(b.closest('.row').dataset.id),i=+b.dataset.dia,ds=new Set(t.dias||[]);ds.has(i)?ds.delete(i):ds.add(i);upd(t,{dias:[...ds].sort()});b.setAttribute('aria-pressed',ds.has(i));return}
+  if(b.hasAttribute('data-del')){const t=byId(b.closest('.row').dataset.id);if(b.dataset.sure){put('tarefas',t.id,null);if(S.mode==='db')b.closest('.row').remove()}else{b.dataset.sure=1;b.textContent='?';b.setAttribute('aria-label','Toque de novo para apagar');toast('Toque no ? para confirmar')}return}
+  const id=b.id;
+  if(id==='dprev'){day--;render()}if(id==='dnext'){day++;render()}if(id==='dtoday'){day=today;render()}
+  if(id==='wprev'){wk-=7;render()}if(id==='wnext'){wk+=7;render()}
+  if(id==='add'){const tl=taskList(),t=T('t'+Date.now().toString(36),'Nova tarefa','casa',[6],1,'rod');t.ord=Math.max(0,...tl.map(x=>x.ord||0))+1;put('tarefas',t.id,t).then(()=>{if(S.mode==='db')setTimeout(()=>{const i=document.getElementById('n-'+t.id);i&&i.select()},400)})}
+});
+document.addEventListener('change',e=>{
+  const s=e.target;
+  if(s.dataset.swap){const t=byId(s.dataset.swap),k=key(day)+'__'+t.id;put('trocas',k,s.value==='-'?null:{data:key(day),tid:t.id,para:s.value,por:eu||''});if(s.value&&s.value!=='-')toast(t.nome+' passou para '+s.value);return}
+  if(s.dataset.rit){put('config','ritmo',{...S.rit,[s.dataset.rit]:+s.value});return}
+  const row=s.closest('.row');if(!row||!s.dataset.f)return;const t=byId(row.dataset.id);
+  if(s.dataset.f==='modo'){const [m,d]=s.value.split(':');upd(t,{modo:m,dono:d||''})}
+  else if(s.dataset.f==='pts')upd(t,{pts:+s.value});
+  else if(s.dataset.f==='nome'){const v=s.value.trim();if(v)upd(t,{nome:v})}
+  else upd(t,{[s.dataset.f]:s.value});
+});
+document.addEventListener('focusout',e=>{if(view==='tarefas'&&e.target.closest('#ed'))setTimeout(()=>{if(!document.getElementById('ed').contains(document.activeElement))renderEd()},50)});
+const route=()=>{const h=location.hash.slice(1);view=['hoje','semana','tarefas'].includes(h)?h:'hoje';if(view==='semana')wk=wstart(day);render()};
+addEventListener('hashchange',route);
+route();
+if(window.claude&&window.claude.use){window.claude.use('db').then(d=>{if(d){db=d;startDB()}else startLocal('')}).catch(()=>startLocal(''))}else startLocal('');
+}
+</script>
+</body>
+</html>
