@@ -5,7 +5,7 @@ import { mensagemDeErro } from '../../lib/supabaseErros.js';
 import { formatCurrency } from '../../lib/proposalCalculations.js';
 import { dataCurta, hojeLocal } from '../../lib/dateUtils.js';
 import {
-  contratoNumeroLabel, linkWhatsapp, mensagemCobranca, parcelaLabel, prazoTexto, situacaoParcela,
+  ALIQUOTA_NOTA, contratoNumeroLabel, impostoDoPagamento, linkWhatsapp, mensagemCobranca, parcelaLabel, prazoTexto, situacaoParcela,
 } from '../../lib/recebimentos.js';
 import { Card } from '../../design-system/components/surfaces/Card.jsx';
 import { Badge } from '../../design-system/components/feedback/Badge.jsx';
@@ -14,6 +14,7 @@ import { Alert } from '../../design-system/components/feedback/Alert.jsx';
 import { Input } from '../../design-system/components/forms/Input.jsx';
 import { Select } from '../../design-system/components/forms/Select.jsx';
 import { Textarea } from '../../design-system/components/forms/Textarea.jsx';
+import { Checkbox } from '../../design-system/components/forms/Checkbox.jsx';
 
 /** Campos que toda tela que mostra parcelas precisa buscar. */
 const PARCELA_SELECT_BASE = '*, contracts(numero, data_inicio), '
@@ -33,6 +34,13 @@ export async function buscarParcelas(montar) {
 }
 
 export const MIGRATION_RECEBIMENTOS = { migration: '0013_recebimentos.sql e 0014_recibo_do_pagamento.sql' };
+const MIGRATION_NOTA = { migration: '0018_nota_fiscal.sql' };
+
+/** "com nota · imposto R$ 120,00 · líquido R$ 1.880,00" */
+function notaTexto(pagamento) {
+  const i = impostoDoPagamento(pagamento);
+  return `com nota · imposto ${formatCurrency(i.imposto)} (${i.percentual.toLocaleString('pt-BR')}%) · líquido ${formatCurrency(i.liquido)}`;
+}
 
 const STATUS = {
   vencido: { label: 'Vencida', tone: 'danger' },
@@ -70,6 +78,7 @@ function PainelPagar({ parcela, situacao, onDone, onCancel }) {
   const [data, setData] = React.useState(hojeLocal());
   const [forma, setForma] = React.useState('pix');
   const [observacao, setObservacao] = React.useState('');
+  const [comNota, setComNota] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState('');
 
@@ -84,9 +93,11 @@ function PainelPagar({ parcela, situacao, onDone, onCancel }) {
     setSaving(true);
     const { data: criado, error: err } = await supabase.from('receivable_payments').insert({
       receivable_id: parcela.id, valor: v, data_pagamento: data, forma, observacao: observacao || null,
+      // Sem nota, nem manda os campos: o pagamento funciona mesmo antes da migration 0018.
+      ...(comNota ? { com_nota: true, imposto_percentual: ALIQUOTA_NOTA } : {}),
     }).select('id').single();
     setSaving(false);
-    if (err) { setError(mensagemDeErro(err, MIGRATION_RECEBIMENTOS)); return; }
+    if (err) { setError(mensagemDeErro(err, comNota ? MIGRATION_NOTA : MIGRATION_RECEBIMENTOS)); return; }
     onDone(Math.round(v * 100) < Math.round(situacao.saldo * 100)
       ? `Pagamento parcial registrado. Ainda faltam ${formatCurrency(situacao.saldo - v)}.`
       : 'Pagamento registrado. A parcela está quitada.', criado?.id);
@@ -102,6 +113,16 @@ function PainelPagar({ parcela, situacao, onDone, onCancel }) {
       <div className="bd-u-grid-2 bd-u-gap-4">
         <Select label="Forma de pagamento" value={forma} onChange={(e) => setForma(e.target.value)} options={FORMAS} />
         <Input label="Observação (opcional)" value={observacao} onChange={(e) => setObservacao(e.target.value)} />
+      </div>
+      <div>
+        <Checkbox id={`nota-${parcela.id}`} label={`Emiti nota fiscal deste pagamento (imposto de ${ALIQUOTA_NOTA}%)`}
+          checked={comNota} onChange={(e) => setComNota(e.target.checked)} />
+        {comNota && Number(valor) > 0 && (
+          <div style={{ fontSize: 14, color: 'var(--bd-text-muted)', marginTop: 6 }}>
+            {(() => { const i = impostoDoPagamento({ valor: Number(valor), com_nota: true, imposto_percentual: ALIQUOTA_NOTA });
+              return `Imposto ${formatCurrency(i.imposto)} · fica líquido ${formatCurrency(i.liquido)}`; })()}
+          </div>
+        )}
       </div>
       {error && <Alert tone="danger">{error}</Alert>}
       <div className="bd-u-flex bd-u-gap-3">
@@ -257,6 +278,17 @@ export function ParcelaItem({ parcela, hoje, mostrarCliente = true, mostrarContr
     concluir('Pagamento desfeito. A parcela voltou a ficar em aberto.');
   }
 
+  // Para pagamentos já lançados: marcar ou tirar a nota depois.
+  async function alternarNota(pagamento) {
+    const marcar = !pagamento.com_nota;
+    const { error } = await supabase.from('receivable_payments')
+      .update({ com_nota: marcar, imposto_percentual: marcar ? ALIQUOTA_NOTA : null }).eq('id', pagamento.id);
+    if (error) { setErro(mensagemDeErro(error, MIGRATION_NOTA)); return; }
+    concluir(marcar
+      ? `Nota fiscal marcada. Imposto de ${formatCurrency(impostoDoPagamento({ ...pagamento, com_nota: true, imposto_percentual: ALIQUOTA_NOTA }).imposto)} separado do valor.`
+      : 'Nota fiscal retirada deste pagamento.');
+  }
+
   const voltar = () => setPainel(null);
   const abrir = (qual) => { setAviso(''); setReciboDe(null); setErro(''); setPainel(qual); };
 
@@ -319,8 +351,12 @@ export function ParcelaItem({ parcela, hoje, mostrarCliente = true, mostrarContr
               <span>
                 Recebido {formatCurrency(Number(p.valor))} em {dataCurta(p.data_pagamento)} · {FORMA_LABEL[p.forma] ?? p.forma}
                 {p.observacao ? ` · ${p.observacao}` : ''}
+                {p.com_nota && <span style={{ display: 'block', color: 'var(--bd-text-muted)' }}>{notaTexto(p)}</span>}
               </span>
-              <span className="bd-u-flex bd-u-gap-2">
+              <span className="bd-u-flex bd-u-gap-2" style={{ flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                {'com_nota' in p && (
+                  <Button size="sm" variant="ghost" onClick={() => alternarNota(p)}>{p.com_nota ? 'Tirar nota' : 'Marcar nota fiscal'}</Button>
+                )}
                 {!p.receipts ? null : reciboDoPagamento(p)
                   ? <Button size="sm" variant="outline" as={Link} to={`/recibos/${reciboDoPagamento(p).id}/editar`}>Ver recibo</Button>
                   : <Button size="sm" variant="outline" as={Link} to={`/recibos/novo?pagamentoId=${p.id}`}>Gerar recibo</Button>}

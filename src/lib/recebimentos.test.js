@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  addMeses, contratoNumeroLabel, dadosReciboDoPagamento, linkWhatsapp, mensagemCobranca, parcelaLabel, planoDeParcelas, prazoTexto, situacaoParcela,
+  addMeses, contratoNumeroLabel, dadosReciboDoPagamento, impostoDoPagamento, linkWhatsapp, totaisComNota, mensagemCobranca, parcelaLabel, planoDeParcelas, prazoTexto, situacaoParcela,
 } from './recebimentos.js';
 
 const contrato = {
@@ -136,5 +136,27 @@ describe('dadosReciboDoPagamento', () => {
     parcelas[0].receivable_payments = [pg];
     const d = dadosReciboDoPagamento({ pagamento: pg, parcela: parcelas[0], parcelasDoContrato: parcelas, contrato: contratoR, cliente });
     expect(d).toMatchObject({ referente: 'parcela 1/2 (pagamento parcial)', saldo_restante: 1600, parcelas_restantes: null });
+  });
+});
+
+describe('impostoDoPagamento', () => {
+  it('sem nota não tem imposto', () => {
+    expect(impostoDoPagamento({ valor: 2000 })).toEqual({ comNota: false, percentual: 0, imposto: 0, liquido: 2000 });
+  });
+  it('com nota separa 6%', () => {
+    expect(impostoDoPagamento({ valor: 2000, com_nota: true, imposto_percentual: 6 })).toEqual({ comNota: true, percentual: 6, imposto: 120, liquido: 1880 });
+  });
+  it('usa a alíquota gravada no pagamento', () => {
+    expect(impostoDoPagamento({ valor: '1000.00', com_nota: true, imposto_percentual: '5.00' }).imposto).toBe(50);
+  });
+  it('arredonda em centavos', () => {
+    expect(impostoDoPagamento({ valor: 333.33, com_nota: true, imposto_percentual: 6 })).toMatchObject({ imposto: 20, liquido: 313.33 });
+  });
+});
+
+describe('totaisComNota', () => {
+  it('soma bruto, imposto e líquido', () => {
+    const t = totaisComNota([{ valor: 2000, com_nota: true, imposto_percentual: 6 }, { valor: 500 }, { valor: 0.1, com_nota: true, imposto_percentual: 6 }]);
+    expect(t).toEqual({ bruto: 2500.1, imposto: 120.01, liquido: 2380.09, comNota: 2 });
   });
 });

@@ -3,7 +3,7 @@ import { supabase } from '../../lib/supabaseClient.js';
 import { mensagemDeErro } from '../../lib/supabaseErros.js';
 import { formatCurrency } from '../../lib/proposalCalculations.js';
 import { hojeLocal } from '../../lib/dateUtils.js';
-import { situacaoParcela } from '../../lib/recebimentos.js';
+import { ALIQUOTA_NOTA, situacaoParcela, totaisComNota } from '../../lib/recebimentos.js';
 import { mesLabel, noMes } from '../../lib/meses.js';
 import { SeletorMes, useMesNaUrl } from '../../components/SeletorMes.jsx';
 import { ParcelaItem, buscarParcelas, MIGRATION_RECEBIMENTOS } from '../../components/recebimentos/ParcelaItem.jsx';
@@ -64,9 +64,8 @@ export default function Recebimentos() {
   const aVencer = grupo('a_vencer');
   const recebidos = grupo('recebido')
     .sort((a, b) => (b.situacao.ultimoPagamento ?? '').localeCompare(a.situacao.ultimoPagamento ?? ''));
-  const recebidoNoMes = doCliente.flatMap(pagamentosValidos)
-    .filter((p) => noMes(p.data_pagamento, mes))
-    .reduce((s, p) => s + Number(p.valor), 0);
+  const pagamentosDoMes = doCliente.flatMap(pagamentosValidos).filter((p) => noMes(p.data_pagamento, mes));
+  const totais = totaisComNota(pagamentosDoMes);
   // Atrasados de meses anteriores não podem sumir de vista ao escolher um mês.
   const vencidosAntes = mes ? doCliente.filter((x) => x.situacao.status === 'vencido' && x.parcela.vencimento < `${mes}-01`) : [];
   const periodo = mes ? mesLabel(mes, { minusculo: true }) : 'todos os meses';
@@ -109,11 +108,15 @@ export default function Recebimentos() {
             </div>
           )}
 
-          <div className="bd-u-grid-3 bd-u-gap-4">
+          <div className="bd-u-grid-4 bd-u-gap-4">
             <Resumo titulo="Vencido" valor={soma(vencidos, 'saldo')} cor={vencidos.length ? 'var(--bd-danger-500)' : undefined}
               detalhe={`${vencidos.length} ${vencidos.length === 1 ? 'parcela' : 'parcelas'} · ${periodo}`} />
             <Resumo titulo="A receber" valor={soma(aVencer, 'saldo')} detalhe={`${aVencer.length} ${aVencer.length === 1 ? 'parcela' : 'parcelas'} · ${periodo}`} />
-            <Resumo titulo="Recebido" valor={recebidoNoMes} detalhe={`pagamentos registrados · ${periodo}`} />
+            <Resumo titulo="Recebido" valor={totais.bruto} detalhe={totais.imposto > 0
+              ? `líquido ${formatCurrency(totais.liquido)} após o imposto · ${periodo}`
+              : `pagamentos registrados · ${periodo}`} />
+            <Resumo titulo={`Imposto das notas (${ALIQUOTA_NOTA}%)`} valor={totais.imposto}
+              detalhe={`${totais.comNota} ${totais.comNota === 1 ? 'pagamento com nota' : 'pagamentos com nota'} · ${periodo}`} />
           </div>
 
           <div className="bd-u-flex bd-u-items-center bd-u-justify-between bd-u-gap-4" style={{ flexWrap: 'wrap' }}>

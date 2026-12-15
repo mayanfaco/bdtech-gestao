@@ -156,3 +156,26 @@ export function dadosReciboDoPagamento({ pagamento, parcela, parcelasDoContrato,
     parcelas_restantes: iguais ? saldosAbertos.length : null,
   };
 }
+
+/** Imposto da nota fiscal emitida pela BDTECH, em %. Fica gravado em cada pagamento com nota. */
+export const ALIQUOTA_NOTA = 6;
+
+/** Imposto e líquido de um pagamento. Sem nota, o imposto é zero. Conta em centavos. */
+export function impostoDoPagamento(pagamento) {
+  const valorC = Math.round(Number(pagamento.valor) * 100);
+  const pct = pagamento.com_nota ? Number(pagamento.imposto_percentual ?? ALIQUOTA_NOTA) : 0;
+  const impostoC = Math.round((valorC * pct) / 100);
+  return { comNota: Boolean(pagamento.com_nota), percentual: pct, imposto: impostoC / 100, liquido: (valorC - impostoC) / 100 };
+}
+
+/** Soma de uma lista de pagamentos: bruto, imposto das notas e líquido. */
+export function totaisComNota(pagamentos) {
+  let brutoC = 0; let impostoC = 0; let comNota = 0;
+  for (const p of pagamentos) {
+    const i = impostoDoPagamento(p);
+    brutoC += Math.round(Number(p.valor) * 100);
+    impostoC += Math.round(i.imposto * 100);
+    if (i.comNota) comNota += 1;
+  }
+  return { bruto: brutoC / 100, imposto: impostoC / 100, liquido: (brutoC - impostoC) / 100, comNota };
+}
